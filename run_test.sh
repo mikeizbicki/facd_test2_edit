@@ -41,11 +41,25 @@ curl_add_target 'outline.json'
 ./facd_wait.sh
 curl -s http://localhost:8080/context_states | jq | dotest checkpoint2
 
+echo 'test' > deps/a
+./facd_wait.sh
+curl -s http://localhost:8080/context_states | jq | dotest checkpoint2b
+
 curl_add_target 'sub0003/sub0002/outline.json'
 ./facd_wait.sh
 curl -s http://localhost:8080/context_states | jq | dotest checkpoint3
 
-exit
+echo > sub0003/outline.json '{ "sections":
+    [ {"name": "a"}
+    , {"name": "b"}
+    ]
+}'
+./facd_wait.sh
+curl -s http://localhost:8080/context_states | jq | dotest checkpoint3b
+
+curl_add_target 'final.txt'
+./facd_wait.sh
+curl -s http://localhost:8080/context_states | jq | dotest checkpoint4
 
 # we perform a bunch of repeated rm/build combos
 # and ensure that we always get back to the same internal state;
@@ -53,38 +67,43 @@ exit
 # internal state remains consistent no matter how we got here
 for i in 1 2 3 4 5; do
 
-    rm sub0003/outline.json
-    sleep 1
+    echo > sub0003/outline.json '{ "sections":
+        [ {"name": "a"}
+        , {"name": "b"}
+        ]
+    }'
+    ./facd_wait.sh
     curl -s http://localhost:8080/context_states | jq | dotest checkpoint4a
 
-    curl_add_target 'sub0003/sub0002/outline.json'
+    echo > sub0006/outline.json '{ "sections":
+        [ {"name": "a"}
+        , {"name": "b"}
+        ]
+    }'
     ./facd_wait.sh
-    curl -s http://localhost:8080/context_states | jq | dotest checkpoint3
-
-    rm outline.json
-    sleep 1
     curl -s http://localhost:8080/context_states | jq | dotest checkpoint4b
 
-    curl_add_target 'sub0003/sub0002/outline.json'
+    echo > final.txt '{ "sections":
+        [ {"name": "a"}
+        , {"name": "b"}
+        ]
+    }'
     ./facd_wait.sh
-    curl -s http://localhost:8080/context_states | jq | dotest checkpoint3
-
-    rm sub0003/sub0002/outline.json
-    sleep 1
     curl -s http://localhost:8080/context_states | jq | dotest checkpoint4c
 
     curl_add_target 'sub0003/sub0002/outline.json'
     ./facd_wait.sh
-    curl -s http://localhost:8080/context_states | jq | dotest checkpoint3
+    curl -s http://localhost:8080/context_states | jq | dotest checkpoint4d
+    exit
+
+    curl_add_target 'sub0006/outline.json'
+    ./facd_wait.sh
+    curl -s http://localhost:8080/context_states | jq | dotest checkpoint4d
+
+    curl_add_target 'final.txt'
+    ./facd_wait.sh
+    curl -s http://localhost:8080/context_states | jq | dotest checkpoint4
 done
-
-curl -X POST 'http://localhost:8080/add_target' -H 'Content-Type: application/json' -d '{"target":"sub$LEVEL1/sub$LEVEL2/outline.json"}'
-./facd_wait.sh
-curl -s http://localhost:8080/context_states | jq | dotest checkpoint6
-
-curl -X POST 'http://localhost:8080/add_target' -H 'Content-Type: application/json' -d '{"target":"final.txt"}'
-./facd_wait.sh
-curl -s http://localhost:8080/context_states | jq | dotest checkpoint7
 
 clean_repo
 kill "$pid"
