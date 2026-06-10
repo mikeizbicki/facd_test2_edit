@@ -37,9 +37,13 @@ curl -s http://localhost:8080/context_states | jq | dotest checkpoint3b
 facd_add_target 'final.txt'
 facd_wait
 # NOTE:
-# the variable $LEVEL2 is modified by the echo above, so:
-# sub0003/sub0002/outline.json should be stale
-# sub0003/sub0003/outline.json should not exist
+# The variable $LEVEL2 is modified by the echo above,
+# so it now only evaluates to "1\n2"
+# (without the modification, it would have evaluated to "1\n2\n3\n4").
+# This means that the following two files are no longer in the dependencies
+# of final.txt and will not be built:
+# - sub0003/sub0002/outline.json (should be stale because it was previously built above and has not been rebuilt)
+# - sub0003/sub0003/outline.json (should not exist because neither it nor any rdep has been built)
 curl -s http://localhost:8080/context_states | jq | dotest checkpoint3c
 
 touch sub0003/outline.json
